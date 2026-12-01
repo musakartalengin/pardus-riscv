@@ -69,10 +69,10 @@ if [[ ! -f "${CHROOT_DIR}/etc/debian_version" ]]; then
   mmdebstrap \
     --architectures=riscv64 \
     --variant=buildd \
-    --include=ca-certificates,curl,gnupg,devscripts,fakeroot,debhelper,dpkg-dev,quilt,ccache \
+    --include=ca-certificates,curl,gnupg,devscripts,distro-info-data,libdistro-info-perl,fakeroot,debhelper,dpkg-dev,quilt,ccache \
     trixie "${CHROOT_DIR}" \
-    "deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
-    "deb-src http://deb.debian.org/debian trixie main contrib non-free non-free-firmware"
+    "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
+    "deb-src [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware"
 
   # Import official Pardus 25 archive keyring inside chroot for deb-src verification
   echo "[*] Installing Pardus 25 archive keyring for deb-src verification..."

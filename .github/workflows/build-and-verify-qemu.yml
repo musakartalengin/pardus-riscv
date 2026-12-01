@@ -66,6 +66,13 @@ jobs:
           sudo update-binfmts --enable qemu-riscv64 || true
           ls -la /proc/sys/fs/binfmt_misc/
 
+          # Upgrade debian-archive-keyring to Debian 13 (Trixie) 2025.1 keys (SHA-256 verified)
+          curl -fsSL "https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb" \
+            -o /tmp/debian-archive-keyring.deb
+          echo "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac  /tmp/debian-archive-keyring.deb" | sha256sum -c -
+          sudo dpkg -i /tmp/debian-archive-keyring.deb
+          rm -f /tmp/debian-archive-keyring.deb
+
       - name: Step 0 - Live upstream Pardus 25 and Debian Trixie audit
         run: python3 scripts/00-audit-upstream.py
 

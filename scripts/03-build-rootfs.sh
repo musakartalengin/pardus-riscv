@@ -62,8 +62,8 @@ mmdebstrap \
   --include="${INCLUDE_PKGS}" \
   --customize-hook="install -m 0755 '${ROOT_DIR}/tests/verify-inside-guest.sh' \"\$1/usr/local/bin/pardus-riscv-verify\"" \
   trixie "${WORK_ROOTFS}" \
-  "deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
-  "deb http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" \
+  "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
+  "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" \
   "deb [signed-by=${REPO_DIR}/pardus-riscv64-archive-keyring.gpg] file://${REPO_DIR} yirmibes-riscv64 main contrib"
 
 echo "[*] Configuring Pardus 25 system identity, locale, users, and APT sources..."

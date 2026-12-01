@@ -26,6 +26,11 @@ mkdir -p "${REPO_DIR}/conf" "${DL_DIR}" "${GNUPG_DIR}"
 chmod 700 "${GNUPG_DIR}"
 
 export GNUPGHOME="${GNUPG_DIR}"
+cat > "${GNUPG_DIR}/gpg.conf" <<'EOF'
+no-tty
+batch
+pinentry-mode loopback
+EOF
 
 # Generate a signing key if none exists (for CI/local builds; override via GPG_PRIVATE_KEY_B64 if desired)
 if [[ -n "${GPG_PRIVATE_KEY_B64:-}" ]]; then
