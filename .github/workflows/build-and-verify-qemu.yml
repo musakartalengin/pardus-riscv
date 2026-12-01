@@ -98,6 +98,7 @@ jobs:
 
       - name: Step 6 - Generate SBOM, ELF audit, SHA256SUMS, and compress image
         run: |
+          sudo chown -R "$(id -u):$(id -g)" out build
           xz -T0 -6 -k "out/pardus25-riscv64-${{ inputs.profile }}-qemu-uefi.img"
           ./scripts/07-generate-sbom-proof.sh "${{ inputs.profile }}"
           cat out/proof/elf-audit.txt || true

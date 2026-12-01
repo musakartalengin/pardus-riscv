@@ -61,6 +61,8 @@ jobs:
             device-tree-compiler \
             u-boot-tools \
             swig \
+            pkg-config \
+            python-is-python3 \
             python3 \
             python3-dev \
             python3-setuptools \
@@ -99,6 +101,7 @@ jobs:
 
       - name: Step 5 - Generate SBOM, ELF audit, and compressed BeagleV-Ahead bundle
         run: |
+          sudo chown -R "$(id -u):$(id -g)" out build
           ./scripts/07-generate-sbom-proof.sh "${{ inputs.profile }}"
           tar -C out -I 'xz -T0 -6' -cf "out/pardus25-riscv64-beaglev-ahead-${{ inputs.profile }}.tar.xz" \
             "beaglev-ahead-${{ inputs.profile }}"
