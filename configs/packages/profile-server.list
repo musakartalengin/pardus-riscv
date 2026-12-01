@@ -1,4 +1,6 @@
 # Minimal Pardus 25 RISC-V Server / Console profile
+perl
+adduser
 systemd-sysv
 dbus
 udev
