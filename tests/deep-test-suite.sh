@@ -142,7 +142,7 @@ for bin in "${ELF_TARGETS[@]}"; do
     ELF_OK=0
   fi
   if command -v checksec >/dev/null 2>&1; then
-    cs="$(checksec --file="${bin}" --output=cli 2>/dev/null | tail -n 1 || true)"
+    cs="$(checksec --file="${bin}" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'RELRO|PIE|Canary|NX' | tail -n 1 | xargs || true)"
     log "  checksec ${bin}: ${cs}"
   fi
 done

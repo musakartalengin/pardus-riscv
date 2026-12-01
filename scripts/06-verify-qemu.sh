@@ -219,7 +219,7 @@ try:
                 pos = len(buf)
                 os.write(
                     master_fd,
-                    f"echo '{passwd}' | sudo -S /usr/local/bin/pardus-riscv-verify; echo __VERIFY_RC__=$?\n".encode(),
+                    f"echo '{passwd}' | sudo -S /usr/local/bin/pardus-riscv-verify; echo __VERIFY''_RC__=$?\n".encode(),
                 )
                 m = wait_for(rb"__VERIFY_RC__=(\d+)", deadline, pos)
                 verify_rc = int(m.group(1)) if m else 1
@@ -232,7 +232,7 @@ try:
                         master_fd,
                         (
                             f"echo '{passwd}' | sudo -S /usr/local/bin/pardus-riscv-deep-test --mode {profile}; "
-                            f"echo __DEEP_RC__=$?\n"
+                            f"echo __DEEP''_RC__=$?\n"
                         ).encode(),
                     )
                     m2 = wait_for(rb"__DEEP_RC__=(\d+)", deadline, pos)
@@ -243,9 +243,9 @@ try:
                     os.write(
                         master_fd,
                         (
-                            "echo __B64_TXT_START__; base64 /tmp/pardus-deep-test-report.txt; echo __B64_TXT_END__; "
-                            "echo __B64_JSON_START__; base64 /tmp/pardus-deep-test-report.json; echo __B64_JSON_END__; "
-                            "echo __XFER_DONE__\n"
+                            "echo __B64_TXT''_START__; base64 /tmp/pardus-deep-test-report.txt; echo __B64_TXT''_END__; "
+                            "echo __B64_JSON''_START__; base64 /tmp/pardus-deep-test-report.json; echo __B64_JSON''_END__; "
+                            "echo __XFER''_DONE__\n"
                         ).encode(),
                     )
                     wait_for(rb"__XFER_DONE__", deadline, pos)
