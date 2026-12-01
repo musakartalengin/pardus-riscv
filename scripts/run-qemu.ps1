@@ -50,9 +50,9 @@ if (-not (Test-Path $varsWork)) {
     Copy-Item $varsFd $varsWork
 }
 
-# QEMU virt defaults to built-in OpenSBI fw_dynamic which hands off to EDK2 UEFI in pflash0
+# QEMU virt,acpi=off uses OpenSBI fw_dynamic + EDK2 UEFI with clean Device Tree handoff to Linux 6.12
 $argsList = @(
-    "-machine", "virt",
+    "-machine", "virt,acpi=off",
     "-cpu", "rv64",
     "-smp", "$Cpus",
     "-m", "$MemoryMB",

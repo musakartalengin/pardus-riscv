@@ -27,7 +27,7 @@ if [[ "${MODE}" == "--graphic" ]]; then
 fi
 
 exec qemu-system-riscv64 \
-  -machine virt \
+  -machine virt,acpi=off \
   -cpu rv64 \
   -smp "${CPUS:-4}" \
   -m "${MEM_MB:-2048}" \

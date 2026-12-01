@@ -125,7 +125,7 @@ chroot "${MNT_DIR}" /bin/bash -euxo pipefail -c "
 GRUB_DISTRIBUTOR=\"Pardus 25 RISC-V\"
 GRUB_TIMEOUT=3
 GRUB_CMDLINE_LINUX_DEFAULT=\"\"
-GRUB_CMDLINE_LINUX=\"console=ttyS0,115200 earlycon\"
+GRUB_CMDLINE_LINUX=\"console=ttyS0,115200 earlycon=sbi\"
 GRUB_TERMINAL=\"console\"
 GRUBEOF
 

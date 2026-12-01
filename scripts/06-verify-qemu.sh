@@ -58,10 +58,10 @@ import time
 img, code_fd, vars_fd, log_path, timeout_s, user, passwd = sys.argv[1:]
 timeout_s = int(timeout_s)
 
-# QEMU virt defaults to OpenSBI fw_dynamic which hands off cleanly to EDK2 UEFI in pflash0.
+# QEMU virt,acpi=off forces clean Device Tree (DTB) handoff through OpenSBI -> EDK2 -> GRUB2 -> Linux 6.12.
 cmd = [
     "qemu-system-riscv64",
-    "-machine", "virt",
+    "-machine", "virt,acpi=off",
     "-cpu", "rv64",
     "-smp", "4",
     "-m", "2048",
