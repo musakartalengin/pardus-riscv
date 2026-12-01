@@ -1,0 +1,6 @@
+# P1-XFCE: Pardus 25 XFCE 4.20 desktop arch-dependent source packages
+xorg
+xfce4-goodies
+xfce4-session
+xfdesktop4
+gnome-system-tools

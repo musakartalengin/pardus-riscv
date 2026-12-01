@@ -1,0 +1,6 @@
+# P1-GNOME: Pardus 25 GNOME 48 desktop arch-dependent source packages
+meta-gnome3
+gnome-session
+gnome-shell
+gnome-control-center
+gnome-packagekit

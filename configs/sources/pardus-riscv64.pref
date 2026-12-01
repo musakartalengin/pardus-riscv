@@ -1,0 +1,12 @@
+# Prefer Pardus 25 RISC-V overlay packages over upstream Debian Trixie
+Package: *
+Pin: release o=Pardus-RISCV, n=yirmibes-riscv64
+Pin-Priority: 700
+
+Package: *
+Pin: release o=Debian, n=trixie
+Pin-Priority: 500
+
+Package: *
+Pin: release o=Debian, n=trixie-security
+Pin-Priority: 500

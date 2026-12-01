@@ -1,0 +1,38 @@
+# Mainline Linux 6.12 LTS configuration fragment for BeagleV-Ahead (T-Head TH1520)
+# Based on upstream RISC-V defconfig + TH1520 SoC requirements and errata.
+
+CONFIG_ARCH_THEAD=y
+CONFIG_ERRATA_THEAD=y
+CONFIG_ERRATA_THEAD_MAE=y
+CONFIG_ERRATA_THEAD_CMO=y
+CONFIG_ERRATA_THEAD_PMU=y
+
+# Avoid ADMA breakage caused by CONFIG_DMA_GLOBAL_POOL on TH1520
+# CONFIG_ARCH_R9A07G043 is not set
+
+# TH1520 core clocks, reset, pin control
+CONFIG_CLK_THEAD_TH1520_AP=y
+CONFIG_RESET_TH1520=y
+CONFIG_PINCTRL_TH1520=y
+
+# Storage (eMMC & microSD)
+CONFIG_MMC_SDHCI_OF_DWCMSHC=y
+CONFIG_DW_AXI_DMAC=y
+
+# Gigabit Ethernet (T-Head DWMAC)
+CONFIG_DWMAC_THEAD=y
+
+# Serial, GPIO, SPI, I2C, Device Tree Overlays
+CONFIG_OF_OVERLAY=y
+CONFIG_GPIO_DWAPB=y
+CONFIG_SPI_DESIGNWARE=y
+CONFIG_SPI_DW_MMIO=y
+CONFIG_I2C_CHARDEV=y
+
+# Filesystems and systemd requirements
+CONFIG_EXT4_FS=y
+CONFIG_VFAT_FS=y
+CONFIG_TMPFS=y
+CONFIG_DEVTMPFS=y
+CONFIG_CGROUPS=y
+CONFIG_AUTOFS_FS=y

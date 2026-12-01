@@ -1,0 +1,7 @@
+# P0: Core Pardus 25 arch-dependent source packages required for minimal server & APT identity
+# All sources are publicly available via: deb-src http://depo.pardus.org.tr/pardus yirmibes main
+base-files
+python-apt
+bash
+packagekit
+grub2

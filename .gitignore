@@ -1,0 +1,39 @@
+# Build artifacts and generated images
+build/
+out/
+dist/
+work/
+repo/
+deploy/
+ignore/
+mirror/
+*.img
+*.img.xz
+*.qcow2
+*.ext4
+*.iso
+*.tar
+*.tar.gz
+*.tar.xz
+*.deb
+*.dsc
+*.changes
+*.buildinfo
+*.udeb
+*.fd
+*.bin
+*.dtb
+*.log
+
+# Temporary GPG keys (never commit private keys!)
+keys/
+*.key
+*.priv
+gnupg/
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

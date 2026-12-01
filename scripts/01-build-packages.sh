@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 01-build-packages.sh
+# Rebuilds Pardus 25 (yirmibes) arch-dependent source packages for riscv64
+# inside a clean Debian 13 (trixie) riscv64 chroot using 100% open-source tools
+# (mmdebstrap + qemu-user-static + dpkg-buildpackage).
+#
+# Usage:
+#   sudo ./scripts/01-build-packages.sh [p0|p1-xfce|p1-gnome|p2-tools|all|<single-source-pkg>]
+
+set -euo pipefail
+
+if [[ ${EUID} -ne 0 ]]; then
+  echo "ERROR: Run as root (sudo $0 ...)." >&2
+  exit 1
+fi
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TARGET="${1:-p0}"
+WORK_DIR="${ROOT_DIR}/build/pkgbuild"
+CHROOT_DIR="${WORK_DIR}/chroot-trixie-riscv64"
+OUT_DEBS="${ROOT_DIR}/build/debs"
+LOGS_DIR="${ROOT_DIR}/build/logs"
+JOBS="${JOBS:-$(nproc)}"
+
+mkdir -p "${WORK_DIR}" "${OUT_DEBS}" "${LOGS_DIR}"
+
+check_cmd() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "ERROR: Missing required open-source tool: $1" >&2
+    exit 1
+  }
+}
+
+check_cmd mmdebstrap
+check_cmd qemu-riscv64-static
+
+# Resolve list of source packages to build
+resolve_sources() {
+  local mode="$1"
+  local files=()
+  case "${mode}" in
+    p0)       files=("${ROOT_DIR}/configs/packages/rebuild-p0.list") ;;
+    p1-xfce)  files=("${ROOT_DIR}/configs/packages/rebuild-p1-xfce.list") ;;
+    p1-gnome) files=("${ROOT_DIR}/configs/packages/rebuild-p1-gnome.list") ;;
+    p2-tools) files=("${ROOT_DIR}/configs/packages/rebuild-p2-tools.list") ;;
+    all)
+      files=(
+        "${ROOT_DIR}/configs/packages/rebuild-p0.list"
+        "${ROOT_DIR}/configs/packages/rebuild-p1-xfce.list"
+        "${ROOT_DIR}/configs/packages/rebuild-p1-gnome.list"
+        "${ROOT_DIR}/configs/packages/rebuild-p2-tools.list"
+      )
+      ;;
+    *)
+      echo "${mode}"
+      return 0
+      ;;
+  esac
+  for f in "${files[@]}"; do
+    grep -Ev '^\s*(#|$)' "${f}"
+  done
+}
+
+# Create reusable Debian 13 (trixie) riscv64 build chroot
+if [[ ! -f "${CHROOT_DIR}/etc/debian_version" ]]; then
+  echo "[*] Bootstrapping Debian 13 (trixie) riscv64 build chroot..."
+  rm -rf "${CHROOT_DIR}"
+  mmdebstrap \
+    --architectures=riscv64 \
+    --variant=buildd \
+    --include=ca-certificates,curl,gnupg,devscripts,fakeroot,debhelper,dpkg-dev,quilt,ccache \
+    trixie "${CHROOT_DIR}" \
+    "deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
+    "deb-src http://deb.debian.org/debian trixie main contrib non-free non-free-firmware"
+
+  # Import official Pardus 25 archive keyring inside chroot for deb-src verification
+  echo "[*] Installing Pardus 25 archive keyring for deb-src verification..."
+  mkdir -p "${CHROOT_DIR}/tmp/keyring"
+  curl -fsSL "http://depo.pardus.org.tr/pardus/pool/main/p/pardus-archive-keyring/pardus-archive-keyring_2025.1_all.deb" \
+    -o "${CHROOT_DIR}/tmp/keyring/pardus-archive-keyring.deb"
+  chroot "${CHROOT_DIR}" dpkg -i /tmp/keyring/pardus-archive-keyring.deb
+  rm -rf "${CHROOT_DIR}/tmp/keyring"
+
+  cat > "${CHROOT_DIR}/etc/apt/sources.list.d/pardus-yirmibes-src.list" <<'EOF'
+deb-src [signed-by=/usr/share/keyrings/pardus-archive-keyring.gpg] http://depo.pardus.org.tr/pardus yirmibes main contrib
+EOF
+fi
+
+mount_chroot() {
+  mountpoint -q "${CHROOT_DIR}/proc" || mount -t proc proc "${CHROOT_DIR}/proc"
+  mountpoint -q "${CHROOT_DIR}/sys"  || mount -t sysfs sysfs "${CHROOT_DIR}/sys"
+  mountpoint -q "${CHROOT_DIR}/dev"  || mount --bind /dev "${CHROOT_DIR}/dev"
+  mountpoint -q "${CHROOT_DIR}/dev/pts" || mount --bind /dev/pts "${CHROOT_DIR}/dev/pts"
+}
+
+umount_chroot() {
+  umount -lf "${CHROOT_DIR}/dev/pts" 2>/dev/null || true
+  umount -lf "${CHROOT_DIR}/dev"     2>/dev/null || true
+  umount -lf "${CHROOT_DIR}/sys"     2>/dev/null || true
+  umount -lf "${CHROOT_DIR}/proc"    2>/dev/null || true
+}
+
+trap umount_chroot EXIT
+mount_chroot
+
+cp -f /etc/resolv.conf "${CHROOT_DIR}/etc/resolv.conf"
+chroot "${CHROOT_DIR}" apt-get update
+
+mapfile -t SOURCES < <(resolve_sources "${TARGET}")
+echo "[*] Packages queued for riscv64 rebuild (${#SOURCES[@]}): ${SOURCES[*]}"
+
+for src in "${SOURCES[@]}"; do
+  echo "============================================================"
+  echo "[*] Building source package: ${src} (riscv64)"
+  echo "============================================================"
+  BUILD_SUB="/build/${src}"
+  rm -rf "${CHROOT_DIR}${BUILD_SUB}"
+  mkdir -p "${CHROOT_DIR}${BUILD_SUB}"
+
+  chroot "${CHROOT_DIR}" /bin/bash -euxo pipefail -c "
+    export DEBIAN_FRONTEND=noninteractive
+    export DEB_BUILD_OPTIONS='nocheck parallel=${JOBS}'
+    cd '${BUILD_SUB}'
+    apt-get source -t yirmibes '${src}'
+    SRC_DIR=\$(find . -maxdepth 1 -mindepth 1 -type d | head -n 1)
+    cd \"\${SRC_DIR}\"
+
+    # Special handling for base-files:
+    # Pardus ships base-files as Architecture: all with /lib64 -> usr/lib64.
+    # For clean riscv64 Debian Trixie compatibility, build as Architecture: any (riscv64)
+    # and ensure no extraneous /lib64 symlink conflicts on riscv64.
+    if [[ '${src}' == 'base-files' ]]; then
+      sed -i 's/^Architecture: all/Architecture: any/' debian/control
+      sed -i '/lib64/d' debian/rules || true
+      dch --local '+riscv64' --distribution 'yirmibes-riscv64' 'Rebuild base-files natively for riscv64 (clean usr-merge layout).' || true
+    fi
+
+    apt-get -y build-dep .
+    dpkg-buildpackage -b -us -uc -a riscv64
+  " 2>&1 | tee "${LOGS_DIR}/build-${src}.log"
+
+  # Collect produced .deb artifacts
+  shopt -s nullglob
+  for deb in "${CHROOT_DIR}${BUILD_SUB}"/*.deb; do
+    cp -v "${deb}" "${OUT_DEBS}/"
+  done
+  shopt -u nullglob
+done
+
+echo "[+] Done! Produced .deb packages in ${OUT_DEBS}:"
+ls -lh "${OUT_DEBS}"

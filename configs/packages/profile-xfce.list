@@ -1,0 +1,23 @@
+# Pardus 25 RISC-V XFCE 4.20 Desktop profile (installed on top of server profile)
+pardus-xfce-desktop
+pardus-about
+pardus-software
+pardus-update
+pardus-package-installer
+pardus-xfce-greeter
+pardus-xfce-tweaks
+pardus-lightdm-greeter
+pardus-lightdm-greeter-settings
+pardus-power-manager
+pardus-usb-formatter
+pardus-image-writer
+pardus-mycomputer
+pardus-night-light
+pardus-font-manager
+pardus-backgrounds
+pardus-wallpaper-25-0
+pardus-bilge-grub-theme
+firefox-esr
+firefox-esr-l10n-tr
+unrar-free
+mesa-utils
