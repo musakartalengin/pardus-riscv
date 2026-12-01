@@ -40,10 +40,11 @@ resolve_sources() {
   local mode="$1"
   local files=()
   case "${mode}" in
-    p0)       files=("${ROOT_DIR}/configs/packages/rebuild-p0.list") ;;
-    p1-xfce)  files=("${ROOT_DIR}/configs/packages/rebuild-p1-xfce.list") ;;
-    p1-gnome) files=("${ROOT_DIR}/configs/packages/rebuild-p1-gnome.list") ;;
-    p2-tools) files=("${ROOT_DIR}/configs/packages/rebuild-p2-tools.list") ;;
+    core-pardus) files=("${ROOT_DIR}/configs/packages/rebuild-core-pardus.list") ;;
+    p0)          files=("${ROOT_DIR}/configs/packages/rebuild-p0.list") ;;
+    p1-xfce)     files=("${ROOT_DIR}/configs/packages/rebuild-p1-xfce.list") ;;
+    p1-gnome)    files=("${ROOT_DIR}/configs/packages/rebuild-p1-gnome.list") ;;
+    p2-tools)    files=("${ROOT_DIR}/configs/packages/rebuild-p2-tools.list") ;;
     all)
       files=(
         "${ROOT_DIR}/configs/packages/rebuild-p0.list"
@@ -69,7 +70,7 @@ if [[ ! -f "${CHROOT_DIR}/etc/debian_version" ]]; then
   mmdebstrap \
     --architectures=riscv64 \
     --variant=buildd \
-    --include=ca-certificates,curl,gnupg,devscripts,distro-info-data,libdistro-info-perl,fakeroot,debhelper,dpkg-dev,quilt,ccache \
+    --include=ca-certificates,curl,gnupg,devscripts,distro-info-data,libdistro-info-perl,fakeroot,debhelper,dpkg-dev,quilt,patch,ccache \
     trixie "${CHROOT_DIR}" \
     "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware"
 
@@ -129,7 +130,14 @@ for src in "${SOURCES[@]}"; do
   echo "============================================================"
   BUILD_SUB="/build/${src}"
   rm -rf "${CHROOT_DIR}${BUILD_SUB}"
-  mkdir -p "${CHROOT_DIR}${BUILD_SUB}"
+  mkdir -p "${CHROOT_DIR}${BUILD_SUB}/patches"
+
+  # Stage any matching RISC-V compatibility patches from patches/<src>-*.patch
+  shopt -s nullglob
+  for pfile in "${ROOT_DIR}/patches/${src}"-*.patch; do
+    cp -v "${pfile}" "${CHROOT_DIR}${BUILD_SUB}/patches/"
+  done
+  shopt -u nullglob
 
   chroot "${CHROOT_DIR}" /bin/bash -euxo pipefail -c "
     export DEBIAN_FRONTEND=noninteractive
@@ -138,7 +146,7 @@ for src in "${SOURCES[@]}"; do
     export DEBEMAIL='pardus-riscv@localhost'
     cd '${BUILD_SUB}'
     for attempt in 1 2 3 4 5; do
-      rm -rf ./*
+      find . -mindepth 1 -maxdepth 1 ! -name patches -exec rm -rf {} +
       if apt-get source '${src}'; then
         break
       fi
@@ -146,15 +154,29 @@ for src in "${SOURCES[@]}"; do
       sleep \$((attempt * 5))
       [[ \${attempt} -eq 5 ]] && exit 1
     done
-    SRC_DIR=\$(find . -maxdepth 1 -mindepth 1 -type d | head -n 1)
+    SRC_DIR=\$(find . -maxdepth 1 -mindepth 1 -type d ! -name patches | head -n 1)
     cd \"\${SRC_DIR}\"
 
+    PATCHED=0
     # Special handling for base-files:
     # Pardus marks base-files as Architecture: all (inheriting amd64 /lib64).
     # Restoring Architecture: any lets debian/rules apply native riscv64 usr-merge layout.
     if [[ '${src}' == 'base-files' ]]; then
       sed -i 's/^Architecture: all/Architecture: any/' debian/control
-      dch --force-distribution --local '+riscv64' --distribution 'yirmibes-riscv64' 'Rebuild base-files natively for riscv64.'
+      PATCHED=1
+    fi
+
+    # Apply project RISC-V compatibility patches if staged
+    shopt -s nullglob
+    for p in '${BUILD_SUB}/patches'/*.patch; do
+      echo \"[*] Applying RISC-V patch: \${p}\"
+      patch -p1 < \"\${p}\"
+      PATCHED=1
+    done
+    shopt -u nullglob
+
+    if [[ \${PATCHED} -eq 1 ]]; then
+      dch --force-distribution --local '+riscv64' --distribution 'yirmibes-riscv64' 'Rebuild ${src} for riscv64 with RISC-V compatibility fixes.'
     fi
 
     apt-get -y build-dep .

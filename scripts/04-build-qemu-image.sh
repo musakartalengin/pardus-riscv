@@ -148,6 +148,14 @@ GRUBEOF
 # Restore target APT source configuration
 mv -f "${ORIG_SOURCES}.bak" "${ORIG_SOURCES}"
 
+# If target APT points to local /opt/pardus-riscv-repo, embed a lightweight copy so live `apt update` works offline/online
+if grep -q 'file:///opt/pardus-riscv-repo' "${ORIG_SOURCES}"; then
+  umount -lf "${MNT_DIR}/opt/pardus-riscv-repo" 2>/dev/null || true
+  rm -rf "${MNT_DIR}/opt/pardus-riscv-repo"
+  mkdir -p "${MNT_DIR}/opt/pardus-riscv-repo"
+  cp -a "${REPO_DIR}/dists" "${REPO_DIR}/pool" "${REPO_DIR}/pardus-riscv64-archive-keyring.gpg" "${MNT_DIR}/opt/pardus-riscv-repo/"
+fi
+
 # Copy open-source QEMU EDK2 UEFI firmware files alongside image for Windows/Linux users
 for fw in \
   /usr/share/qemu-efi-riscv64/RISCV_VIRT_CODE.fd \

@@ -6,7 +6,7 @@ on:
       profile:
         description: "Target Pardus 25 profile"
         required: true
-        default: "server"
+        default: "xfce"
         type: choice
         options:
           - server
@@ -14,15 +14,21 @@ on:
       rebuild_target:
         description: "Pardus source packages to rebuild natively for riscv64"
         required: true
-        default: "base-files"
+        default: "core-pardus"
         type: choice
         options:
+          - core-pardus
           - base-files
           - p0
           - p1-xfce
           - p2-tools
           - all
           - skip
+      run_deep_tests:
+        description: "Run 6-layer deep test suite (APT, checksec, C RVWMO atomics, stress-ng, sysbench, Pardus apps)"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -30,7 +36,7 @@ permissions:
 jobs:
   build-and-verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
 
     steps:
       - name: Checkout repository
@@ -93,8 +99,14 @@ jobs:
       - name: Step 4 - Assemble QEMU GPT UEFI disk image
         run: sudo ./scripts/04-build-qemu-image.sh "${{ inputs.profile }}"
 
-      - name: Step 5 - Automated native QEMU UEFI boot & guest proof verification
-        run: ./scripts/06-verify-qemu.sh "out/pardus25-riscv64-${{ inputs.profile }}-qemu-uefi.img"
+      - name: Step 5 - Automated native QEMU UEFI boot, deep tests & framebuffer proof
+        run: |
+          EXTRA_FLAGS=""
+          if [[ "${{ inputs.run_deep_tests }}" == "true" ]]; then
+            EXTRA_FLAGS="--deep"
+          fi
+          ./scripts/06-verify-qemu.sh "out/pardus25-riscv64-${{ inputs.profile }}-qemu-uefi.img" \
+            --profile "${{ inputs.profile }}" ${EXTRA_FLAGS}
 
       - name: Step 6 - Generate SBOM, ELF audit, SHA256SUMS, and compress image
         run: |
@@ -104,7 +116,8 @@ jobs:
           cat out/proof/elf-audit.txt || true
           cat out/proof/SHA256SUMS
 
-      - name: Upload proof reports, firmware, and compressed QEMU UEFI image
+      - name: Upload proof reports, screenshots, firmware, and compressed image
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pardus25-riscv64-${{ inputs.profile }}-qemu-uefi
@@ -113,4 +126,5 @@ jobs:
             out/firmware/
             out/proof/
             build/upstream-audit.json
+            build/debs/
           retention-days: 30

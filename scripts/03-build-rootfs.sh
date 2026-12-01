@@ -44,6 +44,17 @@ fi
 
 INCLUDE_PKGS="${SERVER_PKGS}${EXTRA_PKGS}"
 
+# Auto-include locally rebuilt native riscv64 Pardus binaries if present in out/repo/
+if command -v reprepro >/dev/null 2>&1; then
+  REPO_PKGS="$(reprepro -b "${REPO_DIR}" list yirmibes-riscv64 2>/dev/null || true)"
+  if grep -q ': ipwatchd ' <<< "${REPO_PKGS}"; then
+    INCLUDE_PKGS="${INCLUDE_PKGS},ipwatchd"
+  fi
+  if [[ "${PROFILE}" == "xfce" ]] && grep -q ': pardus-pen ' <<< "${REPO_PKGS}"; then
+    INCLUDE_PKGS="${INCLUDE_PKGS},pardus-pen"
+  fi
+fi
+
 mkdir -p "${OUT_DIR}"
 rm -rf "${WORK_ROOTFS}"
 
@@ -61,6 +72,7 @@ mmdebstrap \
   --setup-hook="cp '${ROOT_DIR}/configs/sources/pardus-riscv64.pref' \"\$1/etc/apt/preferences.d/99-pardus-riscv64.pref\"" \
   --include="${INCLUDE_PKGS}" \
   --customize-hook="install -m 0755 '${ROOT_DIR}/tests/verify-inside-guest.sh' \"\$1/usr/local/bin/pardus-riscv-verify\"" \
+  --customize-hook="install -m 0755 '${ROOT_DIR}/tests/deep-test-suite.sh' \"\$1/usr/local/bin/pardus-riscv-deep-test\"" \
   trixie "${WORK_ROOTFS}" \
   "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
   "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" \
