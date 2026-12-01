@@ -226,7 +226,7 @@ try:
 
                 # 2. Optional 6-layer deep test suite (stress-ng, sysbench, checksec, native C RVWMO, XFCE apps)
                 deep_rc = 0
-                if run_deep and verify_rc == 0:
+                if run_deep:
                     pos = len(buf)
                     os.write(
                         master_fd,

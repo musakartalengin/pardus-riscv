@@ -121,6 +121,18 @@ chroot "${WORK_ROOTFS}" /bin/bash -euxo pipefail -c "
   # Enable networking & SSH
   systemctl enable NetworkManager.service || true
   systemctl enable ssh.service || true
+  if [[ -f /usr/lib/systemd/system/ipwatchd.service ]]; then
+    mkdir -p /etc/systemd/system/ipwatchd.service.d
+    cat > /etc/systemd/system/ipwatchd.service.d/10-wait-network.conf <<'IPWEOF'
+[Unit]
+After=network-online.target NetworkManager-wait-online.service
+Wants=network-online.target
+
+[Service]
+Restart=on-failure
+RestartSec=5
+IPWEOF
+  fi
   if [[ '${PROFILE}' == 'xfce' ]]; then
     systemctl enable lightdm.service || true
   fi
