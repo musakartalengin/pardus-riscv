@@ -1,7 +1,8 @@
 # Core Pardus 25 packages rebuilt natively for riscv64 + RISC-V compatibility patches
-# Fast (~6-10 min under qemu-user-static), high-impact native RISC-V proof set:
 base-files
 pardus-about
 ipwatchd
 python-apt
 pardus-pen
+xfdesktop4
+xfce4-session

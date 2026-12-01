@@ -76,15 +76,25 @@ def fetch_latest_all(comp, only_pkgs=None):
     url = f"{BASE}/dists/yirmibes/{comp}/binary-amd64/Packages.gz"
     txt = gzip.decompress(fetch_retry(url)).decode("utf-8", "ignore")
     latest = {}
+    arch_by_src = {}
     cur = {}
     last = None
+
+    def record(stanza):
+        if "Package" not in stanza:
+            return
+        name = stanza["Package"]
+        arch = stanza.get("Architecture", "")
+        src = stanza.get("Source", name).split()[0]
+        arch_by_src.setdefault(src, set()).add(arch)
+        if arch == "all":
+            if only_pkgs is None or name in only_pkgs:
+                if name not in latest or ver_key(stanza["Version"]) > ver_key(latest[name]["Version"]):
+                    latest[name] = stanza
+
     for line in txt.splitlines():
         if not line.strip():
-            if cur.get("Architecture") == "all":
-                name = cur["Package"]
-                if only_pkgs is None or name in only_pkgs:
-                    if name not in latest or ver_key(cur["Version"]) > ver_key(latest[name]["Version"]):
-                        latest[name] = cur
+            record(cur)
             cur = {}
             last = None
             continue
@@ -94,12 +104,24 @@ def fetch_latest_all(comp, only_pkgs=None):
             k, v = line.split(":", 1)
             cur[k.strip()] = v.strip()
             last = k.strip()
-    if cur.get("Architecture") == "all":
-        name = cur["Package"]
-        if only_pkgs is None or name in only_pkgs:
-            if name not in latest or ver_key(cur["Version"]) > ver_key(latest[name]["Version"]):
-                latest[name] = cur
-    return latest
+    record(cur)
+
+    # Guard against Debian multi-binary version skew (e.g. xfdesktop4 vs xfdesktop4-data):
+    # Exclude upstream arch:all subpackages whose Source also builds arch:any binaries.
+    # If that Source is rebuilt locally, build/debs/ supplies both _riscv64.deb and _all.deb together;
+    # otherwise Debian Trixie riscv64 supplies matching versions of both.
+    mixed_sources = {s for s, archs in arch_by_src.items() if "all" in archs and len(archs) > 1}
+    filtered = {}
+    skipped = []
+    for name, meta in latest.items():
+        src = meta.get("Source", name).split()[0]
+        if src in mixed_sources:
+            skipped.append(f"{name}(src={src})")
+            continue
+        filtered[name] = meta
+    if skipped:
+        print(f"  Skipped {len(skipped)} mixed-source arch:all pkgs to prevent version skew: {', '.join(sorted(skipped)[:10])}...")
+    return filtered
 
 targets = [
     ("main", fetch_latest_all("main")),
