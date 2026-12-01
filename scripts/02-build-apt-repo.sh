@@ -51,17 +51,27 @@ gpg --armor --export "${KEY_FPR}" > "${REPO_DIR}/pardus-riscv64-archive-keyring.
 # Download latest Architecture: all packages from official Pardus 25 yirmibes repo
 echo "[*] Syncing official Pardus 25 (yirmibes) Architecture: all packages..."
 python3 - "${DL_DIR}" <<'PYEOF'
-import gzip, hashlib, pathlib, re, sys, urllib.request
+import gzip, hashlib, pathlib, re, sys, time, urllib.error, urllib.request
 
 dl_dir = pathlib.Path(sys.argv[1])
 BASE = "http://depo.pardus.org.tr/pardus"
+
+def fetch_retry(url, timeout=30, retries=5):
+    for attempt in range(1, retries + 1):
+        try:
+            return urllib.request.urlopen(url, timeout=timeout).read()
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as err:
+            if attempt == retries:
+                raise
+            print(f"  [retry {attempt}/{retries}] {url} -> {err}", file=sys.stderr)
+            time.sleep(attempt * 5)
 
 def ver_key(v):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", v)]
 
 def fetch_latest_all(comp, only_pkgs=None):
     url = f"{BASE}/dists/yirmibes/{comp}/binary-amd64/Packages.gz"
-    txt = gzip.decompress(urllib.request.urlopen(url, timeout=30).read()).decode("utf-8", "ignore")
+    txt = gzip.decompress(fetch_retry(url)).decode("utf-8", "ignore")
     latest = {}
     cur = {}
     last = None
@@ -104,7 +114,7 @@ for comp, pkgs in targets:
         if dest.exists() and sha256_exp:
             if hashlib.sha256(dest.read_bytes()).hexdigest() == sha256_exp:
                 continue
-        data = urllib.request.urlopen(f"{BASE}/{fname}", timeout=30).read()
+        data = fetch_retry(f"{BASE}/{fname}")
         if sha256_exp and hashlib.sha256(data).hexdigest() != sha256_exp:
             raise RuntimeError(f"SHA256 mismatch for {fname}")
         dest.write_bytes(data)

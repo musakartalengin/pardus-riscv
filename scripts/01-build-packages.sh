@@ -105,7 +105,7 @@ trap umount_chroot EXIT
 mount_chroot
 
 cp -f /etc/resolv.conf "${CHROOT_DIR}/etc/resolv.conf"
-chroot "${CHROOT_DIR}" apt-get update
+chroot "${CHROOT_DIR}" apt-get -o Acquire::Retries=5 update
 
 mapfile -t SOURCES < <(resolve_sources "${TARGET}")
 echo "[*] Packages queued for riscv64 rebuild (${#SOURCES[@]}): ${SOURCES[*]}"

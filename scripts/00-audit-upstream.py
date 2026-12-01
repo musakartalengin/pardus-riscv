@@ -17,6 +17,8 @@ import json
 import pathlib
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from collections import defaultdict
 
@@ -27,10 +29,20 @@ PARDUS_BASE = "http://depo.pardus.org.tr/pardus/dists/yirmibes"
 DEBIAN_BASE = "http://deb.debian.org/debian/dists/trixie"
 
 
-def fetch(url: str, timeout: int = 30) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "pardus-riscv-audit/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+def fetch(url: str, timeout: int = 30, retries: int = 5) -> bytes:
+    last_err: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "pardus-riscv-audit/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as err:
+            last_err = err
+            if attempt < retries:
+                wait = attempt * 5
+                print(f"  [retry {attempt}/{retries}] {url} -> {err} (waiting {wait}s)", file=sys.stderr)
+                time.sleep(wait)
+    raise RuntimeError(f"Failed to fetch {url} after {retries} attempts: {last_err}")
 
 
 def ver_key(v: str) -> list:
