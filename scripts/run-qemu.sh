@@ -12,10 +12,8 @@ FW_DIR="${ROOT_DIR}/out/firmware"
 
 CODE_FD="${FW_DIR}/RISCV_VIRT_CODE.fd"
 VARS_SRC="${FW_DIR}/RISCV_VIRT_VARS.fd"
-OPENSBI="${FW_DIR}/fw_jump.bin"
 [[ -f "${CODE_FD}" ]] || CODE_FD="/usr/share/qemu-efi-riscv64/RISCV_VIRT_CODE.fd"
 [[ -f "${VARS_SRC}" ]] || VARS_SRC="/usr/share/qemu-efi-riscv64/RISCV_VIRT_VARS.fd"
-[[ -f "${OPENSBI}" ]] || OPENSBI="/usr/lib/riscv64-linux-gnu/opensbi/generic/fw_jump.bin"
 
 VARS_WORK="/tmp/pardus25-riscv-vars.fd"
 if [[ ! -f "${VARS_WORK}" ]]; then
@@ -33,7 +31,6 @@ exec qemu-system-riscv64 \
   -cpu rv64 \
   -smp "${CPUS:-4}" \
   -m "${MEM_MB:-2048}" \
-  -bios "${OPENSBI}" \
   -drive "if=pflash,format=raw,unit=0,file=${CODE_FD},readonly=on" \
   -drive "if=pflash,format=raw,unit=1,file=${VARS_WORK}" \
   -drive "file=${IMG_PATH},format=raw,if=none,id=hd0" \

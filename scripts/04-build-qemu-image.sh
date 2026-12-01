@@ -138,6 +138,9 @@ GRUBEOF
     --recheck
 
   update-grub
+  # Guarantee root=UUID=... (never host /dev/loopXpY) in generated grub.cfg
+  sed -i 's|root=/dev/loop[0-9a-zA-Z]*|root=UUID=${ROOT_UUID}|g' /boot/grub/grub.cfg
+  grep -E 'menuentry|linux|initrd|search' /boot/grub/grub.cfg | head -n 30 || true
   apt-get clean
   rm -rf /var/lib/apt/lists/*
 "
@@ -145,11 +148,10 @@ GRUBEOF
 # Restore target APT source configuration
 mv -f "${ORIG_SOURCES}.bak" "${ORIG_SOURCES}"
 
-# Copy open-source QEMU UEFI + OpenSBI firmware files alongside image for Windows/Linux users
+# Copy open-source QEMU EDK2 UEFI firmware files alongside image for Windows/Linux users
 for fw in \
   /usr/share/qemu-efi-riscv64/RISCV_VIRT_CODE.fd \
-  /usr/share/qemu-efi-riscv64/RISCV_VIRT_VARS.fd \
-  /usr/lib/riscv64-linux-gnu/opensbi/generic/fw_jump.bin; do
+  /usr/share/qemu-efi-riscv64/RISCV_VIRT_VARS.fd; do
   if [[ -f "${fw}" ]]; then
     cp -v "${fw}" "${FW_DIR}/"
   fi

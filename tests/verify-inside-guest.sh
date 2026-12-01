@@ -5,6 +5,7 @@
 # to verify native riscv64 execution, Pardus 25 identity, ELF binaries, and systemd health.
 
 set -euo pipefail
+export LC_ALL=C
 
 PROOF_FILE="${1:-/tmp/pardus-riscv-proof.txt}"
 PASS=0

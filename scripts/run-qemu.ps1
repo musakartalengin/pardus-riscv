@@ -37,11 +37,10 @@ if (-not (Test-Path $ImagePath)) {
 
 $codeFd = Join-Path $FirmwareDir "RISCV_VIRT_CODE.fd"
 $varsFd = Join-Path $FirmwareDir "RISCV_VIRT_VARS.fd"
-$opensbi = Join-Path $FirmwareDir "fw_jump.bin"
 
-foreach ($f in @($codeFd, $varsFd, $opensbi)) {
+foreach ($f in @($codeFd, $varsFd)) {
     if (-not (Test-Path $f)) {
-        Write-Error "Gerekli firmware dosyasi bulunamadi: $f (CI ciktisindaki firmware/ klasorunu out/firmware/ icine koyun)"
+        Write-Error "Gerekli EDK2 UEFI firmware dosyasi bulunamadi: $f (CI ciktisindaki firmware/ klasorunu out/firmware/ icine koyun)"
     }
 }
 
@@ -51,12 +50,12 @@ if (-not (Test-Path $varsWork)) {
     Copy-Item $varsFd $varsWork
 }
 
+# QEMU virt defaults to built-in OpenSBI fw_dynamic which hands off to EDK2 UEFI in pflash0
 $argsList = @(
     "-machine", "virt",
     "-cpu", "rv64",
     "-smp", "$Cpus",
     "-m", "$MemoryMB",
-    "-bios", $opensbi,
     "-drive", "if=pflash,format=raw,unit=0,file=$codeFd,readonly=on",
     "-drive", "if=pflash,format=raw,unit=1,file=$varsWork",
     "-drive", "file=$ImagePath,format=raw,if=none,id=hd0",

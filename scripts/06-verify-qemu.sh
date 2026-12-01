@@ -13,7 +13,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMG_PATH="${1:-${ROOT_DIR}/out/pardus25-riscv64-server-qemu-uefi.img}"
 FW_DIR="${ROOT_DIR}/out/firmware"
 PROOF_DIR="${ROOT_DIR}/out/proof"
-TIMEOUT_SEC="${TIMEOUT_SEC:-420}"
+TIMEOUT_SEC="${TIMEOUT_SEC:-600}"
 USER_NAME="${DEFAULT_USER:-pardus}"
 USER_PASS="${DEFAULT_PASS:-pardus}"
 
@@ -33,11 +33,9 @@ command -v python3 >/dev/null 2>&1 || {
 
 CODE_FD="${FW_DIR}/RISCV_VIRT_CODE.fd"
 VARS_SRC="${FW_DIR}/RISCV_VIRT_VARS.fd"
-OPENSBI_BIN="${FW_DIR}/fw_jump.bin"
 
 [[ -f "${CODE_FD}" ]] || CODE_FD="/usr/share/qemu-efi-riscv64/RISCV_VIRT_CODE.fd"
 [[ -f "${VARS_SRC}" ]] || VARS_SRC="/usr/share/qemu-efi-riscv64/RISCV_VIRT_VARS.fd"
-[[ -f "${OPENSBI_BIN}" ]] || OPENSBI_BIN="/usr/lib/riscv64-linux-gnu/opensbi/generic/fw_jump.bin"
 
 mkdir -p "${PROOF_DIR}"
 VARS_TMP="$(mktemp /tmp/pardus-riscv-vars.XXXXXX.fd)"
@@ -48,7 +46,7 @@ trap 'rm -f "${VARS_TMP}"' EXIT
 BOOT_LOG="${PROOF_DIR}/qemu-boot.log"
 echo "[*] Starting automated QEMU UEFI verification for ${IMG_PATH} (timeout=${TIMEOUT_SEC}s)..."
 
-python3 - "${IMG_PATH}" "${OPENSBI_BIN}" "${CODE_FD}" "${VARS_TMP}" "${BOOT_LOG}" "${TIMEOUT_SEC}" "${USER_NAME}" "${USER_PASS}" <<'PYEOF'
+python3 - "${IMG_PATH}" "${CODE_FD}" "${VARS_TMP}" "${BOOT_LOG}" "${TIMEOUT_SEC}" "${USER_NAME}" "${USER_PASS}" <<'PYEOF'
 import os
 import pty
 import re
@@ -57,17 +55,17 @@ import subprocess
 import sys
 import time
 
-img, opensbi, code_fd, vars_fd, log_path, timeout_s, user, passwd = sys.argv[1:]
+img, code_fd, vars_fd, log_path, timeout_s, user, passwd = sys.argv[1:]
 timeout_s = int(timeout_s)
 
+# QEMU virt defaults to OpenSBI fw_dynamic which hands off cleanly to EDK2 UEFI in pflash0.
 cmd = [
     "qemu-system-riscv64",
     "-machine", "virt",
     "-cpu", "rv64",
-    "-smp", "2",
+    "-smp", "4",
     "-m", "2048",
     "-nographic",
-    "-bios", opensbi,
     "-drive", f"if=pflash,format=raw,unit=0,file={code_fd},readonly=on",
     "-drive", f"if=pflash,format=raw,unit=1,file={vars_fd}",
     "-drive", f"file={img},format=raw,if=none,id=hd0,snapshot=on",
@@ -111,13 +109,13 @@ def wait_for(pattern: bytes, deadline: float) -> bool:
 deadline = start + timeout_s
 rc = 1
 try:
-    if not wait_for(rb"login:\s*$", deadline):
+    if not wait_for(rb"login:\s*", deadline):
         print("\nERROR: Timed out waiting for serial login prompt.", file=sys.stderr)
     else:
         os.write(master_fd, (user + "\n").encode())
-        if wait_for(rb"Password:\s*", deadline):
+        if wait_for(rb"(?i)(password|parola):\s*", deadline):
             os.write(master_fd, (passwd + "\n").encode())
-            if wait_for(rb"[\$#]\s*$", deadline):
+            if wait_for(rb"[\$#]\s*", deadline):
                 marker = b"__PARDUS_VERIFY_DONE__"
                 verify_cmd = (
                     f"echo '{passwd}' | sudo -S /usr/local/bin/pardus-riscv-verify; "

@@ -64,7 +64,7 @@ mmdebstrap \
   trixie "${WORK_ROOTFS}" \
   "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware" \
   "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" \
-  "deb [signed-by=${REPO_DIR}/pardus-riscv64-archive-keyring.gpg] file://${REPO_DIR} yirmibes-riscv64 main contrib"
+  "deb [signed-by=${REPO_DIR}/pardus-riscv64-archive-keyring.gpg] copy://${REPO_DIR} yirmibes-riscv64 main contrib"
 
 echo "[*] Configuring Pardus 25 system identity, locale, users, and APT sources..."
 
@@ -97,8 +97,13 @@ chroot "${WORK_ROOTFS}" /bin/bash -euxo pipefail -c "
   # Root and default Pardus user
   echo 'root:${DEFAULT_PASS}' | chpasswd
   if ! id -u '${DEFAULT_USER}' >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo,netdev,audio,video,plugdev '${DEFAULT_USER}'
+    useradd -m -s /bin/bash '${DEFAULT_USER}'
   fi
+  for grp in sudo netdev audio video plugdev; do
+    if getent group \"\${grp}\" >/dev/null 2>&1; then
+      usermod -aG \"\${grp}\" '${DEFAULT_USER}'
+    fi
+  done
   echo '${DEFAULT_USER}:${DEFAULT_PASS}' | chpasswd
 
   # Enable networking & SSH
