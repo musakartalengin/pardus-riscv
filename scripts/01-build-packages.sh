@@ -121,23 +121,23 @@ for src in "${SOURCES[@]}"; do
   chroot "${CHROOT_DIR}" /bin/bash -euxo pipefail -c "
     export DEBIAN_FRONTEND=noninteractive
     export DEB_BUILD_OPTIONS='nocheck parallel=${JOBS}'
+    export DEBFULLNAME='Pardus RISC-V Builder'
+    export DEBEMAIL='pardus-riscv@localhost'
     cd '${BUILD_SUB}'
     apt-get source -t yirmibes '${src}'
     SRC_DIR=\$(find . -maxdepth 1 -mindepth 1 -type d | head -n 1)
     cd \"\${SRC_DIR}\"
 
     # Special handling for base-files:
-    # Pardus ships base-files as Architecture: all with /lib64 -> usr/lib64.
-    # For clean riscv64 Debian Trixie compatibility, build as Architecture: any (riscv64)
-    # and ensure no extraneous /lib64 symlink conflicts on riscv64.
+    # Pardus marks base-files as Architecture: all (inheriting amd64 /lib64).
+    # Restoring Architecture: any lets debian/rules apply native riscv64 usr-merge layout.
     if [[ '${src}' == 'base-files' ]]; then
       sed -i 's/^Architecture: all/Architecture: any/' debian/control
-      sed -i '/lib64/d' debian/rules || true
-      dch --local '+riscv64' --distribution 'yirmibes-riscv64' 'Rebuild base-files natively for riscv64 (clean usr-merge layout).' || true
+      dch --force-distribution --local '+riscv64' --distribution 'yirmibes-riscv64' 'Rebuild base-files natively for riscv64.'
     fi
 
     apt-get -y build-dep .
-    dpkg-buildpackage -b -us -uc -a riscv64
+    dpkg-buildpackage -b -us -uc
   " 2>&1 | tee "${LOGS_DIR}/build-${src}.log"
 
   # Collect produced .deb artifacts

@@ -105,7 +105,6 @@ cp -f /etc/resolv.conf "${MNT_DIR}/etc/resolv.conf"
 # Temporarily point APT source to bind-mounted local repo during image assembly
 ORIG_SOURCES="${MNT_DIR}/etc/apt/sources.list.d/pardus-riscv64.sources"
 cp -f "${ORIG_SOURCES}" "${ORIG_SOURCES}.bak"
-sed -i 's|^URIs:.*yirmibes-riscv64.*|URIs: file:///opt/pardus-riscv-repo|' "${ORIG_SOURCES}" || true
 sed "s|@PARDUS_RISCV_REPO_URI@|file:///opt/pardus-riscv-repo|g" \
   "${ROOT_DIR}/configs/sources/pardus-riscv64.sources" > "${ORIG_SOURCES}"
 
