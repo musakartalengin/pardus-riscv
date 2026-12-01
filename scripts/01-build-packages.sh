@@ -76,10 +76,17 @@ if [[ ! -f "${CHROOT_DIR}/etc/debian_version" ]]; then
   # Import official Pardus 25 archive keyring inside chroot for deb-src verification
   echo "[*] Installing Pardus 25 archive keyring for deb-src verification..."
   mkdir -p "${CHROOT_DIR}/tmp/keyring"
-  curl -fsSL "http://depo.pardus.org.tr/pardus/pool/main/p/pardus-archive-keyring/pardus-archive-keyring_2025.1_all.deb" \
+  curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+    "http://depo.pardus.org.tr/pardus/pool/main/p/pardus-archive-keyring/pardus-archive-keyring_2025.1_all.deb" \
     -o "${CHROOT_DIR}/tmp/keyring/pardus-archive-keyring.deb"
   chroot "${CHROOT_DIR}" dpkg -i /tmp/keyring/pardus-archive-keyring.deb
   rm -rf "${CHROOT_DIR}/tmp/keyring"
+
+  cat > "${CHROOT_DIR}/etc/apt/apt.conf.d/99-pardus-retries" <<'EOF'
+Acquire::Retries "5";
+Acquire::http::Pipeline-Depth "0";
+Acquire::https::Pipeline-Depth "0";
+EOF
 
   cat > "${CHROOT_DIR}/etc/apt/sources.list.d/pardus-yirmibes-src.list" <<'EOF'
 deb-src [signed-by=/usr/share/keyrings/pardus-archive-keyring.gpg] http://depo.pardus.org.tr/pardus yirmibes main contrib
@@ -104,7 +111,14 @@ trap umount_chroot EXIT
 mount_chroot
 
 cp -f /etc/resolv.conf "${CHROOT_DIR}/etc/resolv.conf"
-chroot "${CHROOT_DIR}" apt-get -o Acquire::Retries=5 update
+for attempt in 1 2 3 4 5; do
+  if chroot "${CHROOT_DIR}" apt-get update; then
+    break
+  fi
+  echo "[!] apt-get update retry ${attempt}/5..." >&2
+  sleep $((attempt * 5))
+  [[ "${attempt}" -eq 5 ]] && exit 1
+done
 
 mapfile -t SOURCES < <(resolve_sources "${TARGET}")
 echo "[*] Packages queued for riscv64 rebuild (${#SOURCES[@]}): ${SOURCES[*]}"
@@ -123,7 +137,15 @@ for src in "${SOURCES[@]}"; do
     export DEBFULLNAME='Pardus RISC-V Builder'
     export DEBEMAIL='pardus-riscv@localhost'
     cd '${BUILD_SUB}'
-    apt-get -o Acquire::Retries=5 source '${src}'
+    for attempt in 1 2 3 4 5; do
+      rm -rf ./*
+      if apt-get source '${src}'; then
+        break
+      fi
+      echo \"[!] apt-get source '${src}' retry \${attempt}/5...\" >&2
+      sleep \$((attempt * 5))
+      [[ \${attempt} -eq 5 ]] && exit 1
+    done
     SRC_DIR=\$(find . -maxdepth 1 -mindepth 1 -type d | head -n 1)
     cd \"\${SRC_DIR}\"
 
